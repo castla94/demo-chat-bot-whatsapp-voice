@@ -1,7 +1,6 @@
 import { createBot, createProvider, createFlow } from '@builderbot/bot';
 import { writeFileSync, unlinkSync } from 'fs';
-import { BaileysProvider as Provider } from '@builderbot/provider-baileys'
-//import { BaileysProvider as Provider } from 'aurik3-builderbot-baileys-custom'
+import { WhatsappProvider } from './helpers/whatsappProvider.js';
 import { MemoryDB as Database } from '@builderbot/bot'
 import { voice } from './flow/voice.js';
 import { media } from './flow/media.js';
@@ -358,9 +357,16 @@ const main = async () => {
         const adapterFlow = createFlow([
            chatbot, media, voice 
         ]);
-        // El proveedor obtiene la versión compatible; no sobrescribirla con una fija.
-        const adapterProvider = createProvider(Provider, { baileysLogLevel: 'error' });
-        attachWhatsappDiagnostics(adapterProvider, defaultLogger);
+        const adapterProvider = createProvider(WhatsappProvider, {
+            baileysLogLevel: 'error',
+            keepAliveIntervalMs: 30_000,
+            captureProcessSignals: true,
+        });
+        const whatsappDiagnostics = attachWhatsappDiagnostics(adapterProvider, defaultLogger);
+        app.get('/health/whatsapp', (_req, res) => {
+            const status = whatsappDiagnostics.getStatus();
+            res.set('Cache-Control', 'no-store').status(status.connected ? 200 : 503).json(status);
+        });
         attachOwnMessageListener(adapterProvider);
         attachIncomingConversationListener(adapterProvider);
 

@@ -12,7 +12,7 @@
   "dependencies": {
     "@aws-sdk/client-cloudwatch-logs": "^3.0.0",
     "@builderbot/bot": "^1.4.4",
-    "@builderbot/provider-baileys": "^1.4.4",
+    "@builderbot/provider-baileys": "1.4.4",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "axios": "^1.7.3",
     "bot-ws-plugin-openai": "^1.0.6",

@@ -1,13 +1,18 @@
 // No registra contenido, credenciales ni números de los contactos.
 export const attachWhatsappDiagnostics = (provider, logger) => {
     let activeSocket;
+    let connection = 'connecting';
+    let statusCode;
+    const currentSocket = () => provider.vendor ?? provider.sock ?? provider.instance?.sock;
     const onConnection = (update) => {
         if (!update.connection) return;
         const error = update.lastDisconnect?.error;
+        connection = update.connection;
+        statusCode = error?.output?.statusCode;
         const metadata = {
             action: 'whatsapp_connection_update',
-            connection: update.connection,
-            statusCode: error?.output?.statusCode,
+            connection,
+            statusCode,
             reason: error?.message,
         };
         logger[update.connection === 'close' ? 'warn' : 'info']('Estado de conexión WhatsApp', metadata);
@@ -33,33 +38,51 @@ export const attachWhatsappDiagnostics = (provider, logger) => {
         off?.call(events, 'messages.upsert', onMessages);
     };
     const register = () => {
-        const socket = provider.vendor ?? provider.sock ?? provider.instance?.sock;
+        const socket = currentSocket();
         if (!socket?.ev?.on || socket === activeSocket) return;
         detach();
         activeSocket = socket;
+        connection = 'connecting';
+        statusCode = undefined;
         socket.ev.on('connection.update', onConnection);
         socket.ev.on('messages.upsert', onMessages);
         logger.info('Diagnóstico conectado al socket WhatsApp', { action: 'whatsapp_diagnostics_attached' });
     };
     const onReady = () => {
         register();
+        connection = 'open';
         logger.info('Proveedor WhatsApp conectado; recepción pendiente de verificar con un mensaje', {
             action: 'whatsapp_provider_ready',
         });
     };
-    const onAuthFailure = () => logger.error('Fallo de sesión WhatsApp; revisar baileys.log', {
-        action: 'whatsapp_auth_failure',
-    });
+    const onAuthFailure = () => {
+        connection = 'close';
+        logger.error('Proveedor WhatsApp detenido; revisar baileys.log', {
+            action: 'whatsapp_auth_failure',
+        });
+    };
     provider.on('ready', onReady);
     provider.on('auth_failure', onAuthFailure);
     register();
     // Detecta también sockets nuevos mientras conectan, antes del evento ready.
     const timer = setInterval(register, 1000);
     timer.unref?.();
-    return () => {
-        clearInterval(timer);
-        detach();
-        provider.removeListener('ready', onReady);
-        provider.removeListener('auth_failure', onAuthFailure);
+    return {
+        getStatus: () => {
+            const socket = currentSocket();
+            if (socket !== activeSocket) return { connected: false, connection: 'connecting' };
+            const connected = connection === 'open' && socket?.ws?.isOpen === true;
+            return {
+                connected,
+                connection: connection === 'open' && !connected ? 'close' : connection,
+                statusCode,
+            };
+        },
+        detach: () => {
+            clearInterval(timer);
+            detach();
+            provider.removeListener('ready', onReady);
+            provider.removeListener('auth_failure', onAuthFailure);
+        },
     };
 };
