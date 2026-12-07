@@ -77,7 +77,7 @@ const resolveOpenAIQuestion = (requires_strong_model, question) => {
 
 const resolveModelSelection = async (question) => {
   const classification = await classifyIntent(question || "");
-  const modelSelected = "gpt-6-lunai";
+  const modelSelected = "gpt-6-luna";
 
   return {
     modelSelected,
@@ -619,9 +619,9 @@ async function getOpenAIResponse(prompt, history, message ) {
     },
     body: JSON.stringify({
       model: modelSelected,
-      ...(modelSelected === "gpt-6-lunai" ? { reasoning_effort: "low" } : {}),
+      ...(modelSelected === "gpt-6-luna" ? { reasoning_effort: "low" } : {}),
       messages: [ { "role": "developer", "content": prompt }, ...historyForOpenAI],
-      ...(modelSelected === "gpt-6-lunai" ? {} : { temperature: 0 }),
+      ...(modelSelected === "gpt-6-luna" ? {} : { temperature: 0 }),
       top_p: 1,
       frequency_penalty: 0,
       presence_penalty: 0,
